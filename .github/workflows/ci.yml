@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ["1.24", "1.25", "1.26", "1.27"]
+    name: Go ${{ matrix.go-version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go-version }}
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
+
+      - name: Build
+        run: go build ./...
+
+      - name: Smoke-test the binary
+        run: |
+          go build -o llms-txt-check ./cmd/llms-txt-check
+          ./llms-txt-check testdata/valid.txt
+          ./llms-txt-check --json testdata/valid.txt > report.json
+          grep -q '"ok":true' report.json
+          if ./llms-txt-check testdata/no_title.txt; then
+            echo "expected a non-zero exit for a file without a title" >&2
+            exit 1
+          fi
+          set +e
+          ./llms-txt-check --nope
+          test $? -eq 2
