@@ -1,0 +1,5 @@
+/llms-txt-check
+*.exe
+*.test
+*.out
+/dist/
